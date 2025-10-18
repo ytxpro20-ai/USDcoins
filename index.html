@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spin & Earn USDT</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: radial-gradient(circle, #0a1a3f, #000);
+      color: white;
+      text-align: center;
+      margin-top: 40px;
+    }
+    button {
+      background: gold;
+      color: black;
+      padding: 15px 30px;
+      font-size: 18px;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      margin: 10px;
+      transition: 0.2s;
+    }
+    button:hover {
+      transform: scale(1.05);
+    }
+    #balance {
+      font-size: 22px;
+      margin: 15px 0;
+    }
+    #wheel {
+      width: 300px;
+      height: 300px;
+      border-radius: 50%;
+      background: conic-gradient(
+        #f44336 0deg 60deg,
+        #ffeb3b 60deg 120deg,
+        #4caf50 120deg 180deg,
+        #2196f3 180deg 240deg,
+        #9c27b0 240deg 300deg,
+        #ff9800 300deg 360deg
+      );
+      margin: 0 auto;
+      border: 8px solid #fff;
+      transition: transform 2s ease-out;
+    }
+    #limit {
+      font-size: 18px;
+      margin-top: 10px;
+      color: #00ffcc;
+    }
+    .section {
+      border-top: 1px solid #444;
+      padding-top: 20px;
+      margin-top: 20px;
+    }
+    input {
+      padding: 10px;
+      width: 80%;
+      max-width: 300px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Spin & Earn USDT</h1>
+
+  <div id="wheel"></div>
+  <div id="balance">Balance: $0.00</div>
+  <div id="limit">Spins left today: 100</div>
+  <div id="refers">Refers: 0</div>
+
+  <button id="spinBtn">Spin for Ad ($0.0071)</button>
+
+  <!-- Adexora Script (provided) -->
+  <script src="https://adexora.com/cdn/ads.js?id=616"></script>
+
+  <script>
+    // --- Basic setup ---
+    let balance = parseFloat(localStorage.getItem("balance")) || 0;
+    let spinsToday = parseInt(localStorage.getItem("spinsToday")) || 0;
+    const rewardPerSpin = 0.0071;        // <-- changed to $0.0071 per ad
+    const rewardPerRefer = 0.05;
+    const maxSpins = 100;               // <-- daily spin limit set to 100
+    const watchTime = 10 * 1000; // 10 seconds
+    let refers = 0;
+
+    // --- User ID system ---
+    let userId = localStorage.getItem("userId");
+    if (!userId) {
+      userId = "user" + Math.floor(Math.random() * 1000000);
+      localStorage.setItem("userId", userId);
+    }
+
+    // --- Referral handler ---
+    const urlParams = new URLSearchParams(window.location.search);
+    const refFrom = urlParams.get("ref");
+    if (refFrom && refFrom !== userId) {
+      const refKeyFrom = "refCount_" + refFrom;
+      // only count once per referring user -> this visitor should mark that they were referred
+      const alreadyMarked = localStorage.getItem("bonusGiven_" + refFrom + "_" + userId);
+      if (!alreadyMarked) {
+        let countFrom = parseInt(localStorage.getItem(refKeyFrom)) || 0;
+        localStorage.setItem(refKeyFrom, countFrom + 1);
+        localStorage.setItem("bonusGiven_" + refFrom + "_" + userId, "1");
+      }
+    }
+
+    const refKey = "refCount_" + userId;
+    refers = parseInt(localStorage.getItem(refKey)) || 0;
+
+    // --- Reset daily spins ---
+    const today = new Date().toDateString();
+    if (localStorage.getItem("lastSpinDate") !== today) {
+      spinsToday = 0;
+      localStorage.setItem("lastSpinDate", today);
+      localStorage.setItem("spinsToday", spinsToday);
+    }
+
+    const updateUI = () => {
+      document.getElementById("balance").innerText = `Balance: $${balance.toFixed(2)}`;
+      document.getElementById("limit").innerText = `Spins left today: ${Math.max(0, maxSpins - spinsToday)}`;
+      document.getElementById("refers").innerText = `Refers: ${refers}`;
+    };
+    updateUI();
+
+    // --- Show ad and give reward (uses Adexora) ---
+    function showAdReward() {
+      if (spinsToday >= maxSpins) {
+        alert("You've reached your spins for today. Come back tomorrow!");
+        return;
+      }
+
+      const wheel = document.getElementById("wheel");
+      // spin animation
+      const spinsDeg = Math.random() * 720 + 720;
+      wheel.style.transform = `rotate(${spinsDeg}deg)`;
+
+      // call Adexora ad. The ad provider returns a promise.
+      if (typeof window.showAdexora !== "function") {
+        // fallback / error if ad script didn't load
+        alert("Ad service not available. Please check your connection or try later.");
+        return;
+      }
+
+      // show ad via provider
+      window.showAdexora()
+        .then(() => {
+          // start the watch timer (user should watch full ad)
+          const startTime = Date.now();
+          alert("Watch the full ad (10 seconds) to earn your reward!");
+
+          setTimeout(() => {
+            const watchDuration = Date.now() - startTime;
+            if (watchDuration >= watchTime) {
+              // give reward
+              balance = parseFloat(localStorage.getItem("balance")) || balance;
+              balance += rewardPerSpin;
+              spinsToday++;
+              localStorage.setItem("balance", balance);
+              localStorage.setItem("spinsToday", spinsToday);
+              localStorage.setItem("lastSpinDate", today);
+              updateUI();
+              alert(`You earned $${rewardPerSpin.toFixed(2)} USDT!`);
+            } else {
+              alert("You left early! No reward added.");
+            }
+          }, watchTime);
+        })
+        .catch((err) => {
+          console.error("Ad error:", err);
+          alert("Ad failed or closed.");
+        });
+    }
+
+    document.getElementById("spinBtn").addEventListener("click", showAdReward);
+  </script>
+
+  <!-- Referral Section -->
+  <div class="section">
+    <h3>Invite Friends & Earn</h3>
+    <p>Earn <b>$0.05</b> for each successful referral.</p>
+    <p>You must have at least <b>12 referrals</b> to withdraw.</p>
+
+    <p>Your referral link:</p>
+    <input type="text" id="refLink" readonly />
+    <button id="copyLink">Copy Link</button>
+  </div>
+
+  <script>
+    const refLink = `${window.location.origin}${window.location.pathname}?ref=${userId}`;
+    document.getElementById("refLink").value = refLink;
+
+    document.getElementById("copyLink").addEventListener("click", () => {
+      navigator.clipboard.writeText(refLink).then(() => {
+        alert("Referral link copied!");
+      }).catch(() => {
+        alert("Copy failed - please copy manually.");
+      });
+    });
+
+    // Give referral bonus if new people joined (one-time credit for new referrals)
+    const bonusKey = "refBonusGiven_" + userId;
+    const totalRefers = parseInt(localStorage.getItem(refKey)) || 0;
+    const givenCount = parseInt(localStorage.getItem(bonusKey)) || 0;
+    const newRefs = totalRefers - givenCount;
+
+    if (newRefs > 0) {
+      balance = parseFloat(localStorage.getItem("balance")) || balance;
+      balance += newRefs * rewardPerRefer;
+      localStorage.setItem("balance", balance);
+      localStorage.setItem(bonusKey, totalRefers);
+      refers = totalRefers;
+      updateUI();
+      alert(`You got $${(newRefs * rewardPerRefer).toFixed(2)} from ${newRefs} new referral(s)!`);
+    }
+  </script>
+
+  <!-- Withdraw Section -->
+  <div class="section">
+    <h3>Withdraw Section</h3>
+    <p>Minimum Withdraw: $1</p>
+    <p>Required Referrals: 12</p>
+    <input type="text" id="wallet" placeholder="Enter your Payeer/Binance Wallet"><br><br>
+    <button id="withdrawBtn">Withdraw</button>
+  </div>
+
+  <script>
+    document.getElementById("withdrawBtn").addEventListener("click", () => {
+      const wallet = document.getElementById("wallet").value.trim();
+      const currentRefers = parseInt(localStorage.getItem(refKey)) || 0;
+      balance = parseFloat(localStorage.getItem("balance")) || balance;
+      if (balance < 1) {
+        alert("Minimum $1 required to withdraw!");
+      } else if (currentRefers < 12) {
+        alert(`You need ${12 - currentRefers} more referrals to unlock withdrawal!`);
+      } else if (!wallet) {
+        alert("Please enter your wallet address first!");
+      } else {
+        alert(`Withdrawal request sent to:\n${wallet}\nAmount: $${balance.toFixed(2)} USDT`);
+        balance = 0;
+        localStorage.setItem("balance", balance);
+        updateUI();
+      }
+    });
+  </script>
+</body>
+</html>
